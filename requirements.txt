@@ -1,0 +1,8 @@
+MetaTrader5>=5.0.45
+pandas
+numpy
+matplotlib
+anthropic
+fastapi
+uvicorn
+python-dotenv

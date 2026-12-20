@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Gold Bot</title>
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@500;600&family=Sarabun:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#E8EDF1;--panel:#fff;--ink:#14202B;--mute:#5E6C78;--line:#D3DBE2;--buy:#0E8F6B;--sell:#C2412D;--hold:#8A97A3;--gate:#D99A00}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Sarabun,system-ui,sans-serif}
+main{max-width:980px;margin:0 auto;padding:20px 16px 48px}
+h1,h2,.big{font-family:Prompt,Sarabun,sans-serif;font-weight:600;margin:0}
+h1{font-size:20px} h2{font-size:16px;margin-bottom:10px}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:16px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.badge{padding:2px 10px;border-radius:99px;font-weight:500;font-size:13px;border:1.5px solid}
+.live{color:var(--sell);border-color:var(--sell)} .dry{color:var(--gate);border-color:var(--gate)}
+button{font:inherit;padding:6px 14px;border-radius:6px;border:1px solid var(--ink);background:var(--ink);color:#fff;cursor:pointer}
+button:focus-visible{outline:3px solid var(--gate);outline-offset:2px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:14px}
+.big{font-size:40px;line-height:1.1}
+.cells{display:flex;gap:4px;margin:14px 0 6px;position:relative}
+.cell{flex:1;height:34px;border-radius:3px}
+.gate{width:3px;background:var(--gate);margin:-6px 2px;border-radius:2px}
+.mute{color:var(--mute)} .err{color:var(--sell);font-weight:500}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.grid b{display:block;font-family:Prompt;font-size:20px}
+table{width:100%;border-collapse:collapse} td,th{text-align:left;padding:6px 8px;border-top:1px solid var(--line);vertical-align:top}
+th{color:var(--mute);font-weight:500;border-top:0}
+.chip{display:inline-block;min-width:48px;text-align:center;border-radius:4px;color:#fff;font-weight:500;font-size:13px;padding:0 6px}
+.wrap{overflow-x:auto}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>AI Gold Bot <span class="mute" id="sym"></span></h1>
+  <div class="row"><span class="badge" id="mode"></span><span id="status" class="mute"></span><button id="pb">หยุดชั่วคราว</button></div>
+</header>
+<p class="err" id="err"></p>
+<section>
+  <h2>ผลโหวตล่าสุด</h2>
+  <div class="big" id="verdict">รอรอบแรก…</div>
+  <div class="cells" id="cells" aria-label="คะแนนโหวตของ AI แต่ละตัว"></div>
+  <div class="mute" id="vsub"></div>
+</section>
+<section>
+  <h2>บัญชี</h2>
+  <div class="grid"><div>Balance<b id="bal">-</b></div><div>Equity<b id="eq">-</b></div><div>กำไร/ขาดทุนลอยตัว<b id="pl">-</b></div><div>ออเดอร์เปิดอยู่<b id="np">0</b></div></div>
+  <div class="wrap"><table id="pos"></table></div>
+</section>
+<section><h2>AI แต่ละตัวคิดอย่างไร</h2><div class="wrap"><table id="ag"></table></div></section>
+<section><h2>ประวัติการตัดสินใจ</h2><div class="wrap"><table id="hist"></table></div></section>
+</main>
+<script>
+const $=i=>document.getElementById(i), col=v=>`var(--${v.toLowerCase()})`;
+const el=(t,txt,st)=>{const e=document.createElement(t);if(txt!=null)e.textContent=txt;if(st)e.style.cssText=st;return e};
+const fill=(tb,head,rows)=>{tb.replaceChildren();const h=el('tr');head.forEach(x=>h.append(el('th',x)));tb.append(h);
+  rows.forEach(r=>{const tr=el('tr');r.forEach(c=>tr.append(c instanceof Node?c:el('td',c)));tb.append(tr)})};
+const chip=v=>{const td=el('td'),c=el('span',v);c.className='chip';c.style.background=col(v);td.append(c);return td};
+const money=x=>x==null?'-':(+x).toFixed(2);
+function render(s){
+  $('sym').textContent=s.symbol;
+  const m=$('mode');m.textContent=s.mode==='LIVE'?'เทรดจริง':'จำลอง (DRY RUN)';m.className='badge '+(s.mode==='LIVE'?'live':'dry');
+  $('status').textContent=s.status;$('err').textContent=s.error||'';
+  $('pb').textContent=s.paused?'ทำงานต่อ':'หยุดชั่วคราว';
+  const a=s.account||{};$('bal').textContent=money(a.balance);$('eq').textContent=money(a.equity);$('pl').textContent=money(a.profit);$('np').textContent=s.positions.length;
+  fill($('pos'),['Ticket','ฝั่ง','Lot','ราคาเปิด','SL','TP','กำไร'],s.positions.map(p=>[p.ticket,chip(p.side),p.volume,p.open,p.sl,p.tp,money(p.profit)]));
+  const L=s.last;if(!L){return}
+  const v=$('verdict');v.textContent=L.decision==='HOLD'?`ไม่เข้า (${Math.round(L.pct*100)}%)`:`${L.decision} ${Math.round(L.pct*100)}%`;v.style.color=col(L.decision);
+  const rank={[L.lead]:0,HOLD:1};const vs=[...L.votes].sort((x,y)=>(rank[x.vote]??2)-(rank[y.vote]??2));
+  const cells=$('cells');cells.replaceChildren();const gate=Math.ceil(s.threshold*vs.length);
+  vs.forEach((x,i)=>{if(i===gate)cells.append(el('div',null,'').constructor&&Object.assign(el('div'),{className:'gate'}));
+    const c=el('div');c.className='cell';c.style.background=col(x.vote);c.title=`${x.name}: ${x.vote}`;cells.append(c)});
+  $('vsub').textContent=`BUY ${L.counts.BUY} · SELL ${L.counts.SELL} · HOLD ${L.counts.HOLD} จาก ${vs.length} ตัว — เส้นเหลืองคือเกณฑ์ ${Math.round(s.threshold*100)}% (ต้องมี ${gate} ตัวขึ้นไป) | ${L.action}: ${L.note} | ${L.time}`;
+  fill($('ag'),['AI','โหวต','มั่นใจ','เหตุผล'],L.votes.map(x=>[x.name,chip(x.vote),Math.round(x.conf*100)+'%',x.reason]));
+  fill($('hist'),['เวลา','ราคา','ผล','เห็นตรงกัน','การกระทำ'],[...s.history].reverse().slice(0,30).map(h=>[h.time,h.price.toFixed(2),chip(h.decision),Math.round(h.pct*100)+'%',h.action+' — '+h.note]));
+}
+let paused=false;
+$('pb').onclick=async()=>{await fetch(paused?'/api/resume':'/api/pause',{method:'POST'});load()};
+async function load(){try{const s=await (await fetch('/api/state')).json();paused=s.paused;render(s)}catch(e){$('err').textContent='เชื่อมต่อ dashboard ไม่ได้'}}
+load();setInterval(load,5000);
+</script>
+</body>
+</html>
