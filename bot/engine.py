@@ -15,6 +15,30 @@ def consensus(votes):
     return (lead if pct >= C.THRESHOLD else "HOLD"), lead, pct, cnt
 
 
+def _c(x): return str(x).replace("\n", " ").replace("|", "/")
+
+
+def write_state():
+    """เขียนสถานะให้แผง MT5 (mql5/AI_Gold_Panel.mq5) อ่าน — เรียกทุก ~15 วินาทีเป็น heartbeat"""
+    try:
+        L = STATE["last"]
+        out = [f"updated={int(time.time())}", f"mode={STATE['mode']}", f"paused={int(STATE['paused'])}", f"threshold={C.THRESHOLD}"]
+        if L:
+            out += [f"decision={L['decision']}", f"lead={L['lead']}", f"pct={L['pct']:.4f}",
+                    f"buy={L['counts']['BUY']}", f"sell={L['counts']['SELL']}", f"hold={L['counts']['HOLD']}",
+                    f"action={_c(L['action'])}", f"note={_c(L['note'])}", f"time={L['time']}"]
+            out += [f"ag{i}={_c(v['name'])}|{v['vote']}|{v['conf']}|{_c(v['reason'])}" for i, v in enumerate(L["votes"])]
+        dst = os.path.join(M.common_files(), "ai_gold_bot_state.txt")
+        tmp = dst + ".tmp"
+        with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+            f.write("\n".join(out) + "\n")
+        try: os.replace(tmp, dst)
+        except PermissionError:  # MT5 กำลังเปิดไฟล์อยู่ — เขียนทับตรงๆ
+            with open(dst, "w", encoding="utf-8", newline="\n") as f: f.write("\n".join(out) + "\n")
+    except Exception as e:
+        STATE["error"] = f"เขียนไฟล์สถานะให้ MT5 ไม่สำเร็จ: {e}"
+
+
 def risk_block():
     if len(M.positions()) >= C.MAX_POSITIONS: return "มีออเดอร์เปิดอยู่ครบจำนวนแล้ว"
     if M.spread() > C.MAX_SPREAD: return f"สเปรดกว้างเกินกำหนด ({M.spread():.2f})"
@@ -57,6 +81,7 @@ def run():
                              status="หยุดชั่วคราว" if STATE["paused"] else "กำลังทำงาน")
             if bar != last_bar and not STATE["paused"]:  # วิเคราะห์ 1 รอบต่อ 1 แท่ง M15
                 last_bar = bar; cycle(d)
+            write_state()
         except Exception as e:
             STATE["error"] = str(e)
         time.sleep(15)

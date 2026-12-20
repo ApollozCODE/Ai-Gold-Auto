@@ -1,4 +1,5 @@
 import datetime as dt
+import os
 import MetaTrader5 as mt5
 import pandas as pd
 from . import config as C
@@ -27,6 +28,13 @@ def candles(n=300):
         df["time"] = pd.to_datetime(df["time"], unit="s")
         out[k] = df.iloc[:-1].reset_index(drop=True)  # ตัดแท่งที่ยังไม่ปิด
     return out
+
+
+def common_files():
+    """โฟลเดอร์ Common\\Files ของ MT5 (ที่ MQL5 อ่านได้ด้วย FILE_COMMON)"""
+    p = C.MT5_COMMON_FILES or os.path.join(mt5.terminal_info().commondata_path, "Files")
+    os.makedirs(p, exist_ok=True)
+    return p
 
 
 def account():
