@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AI Gold Bot — ตัวอย่างหน้าแดชบอร์ด</title>
+<meta name="claude:search" content="หน้าแดชบอร์ดตัวอย่างของบอทเทรดทองคำ MT5 ที่ให้ AI 16 ตัวโหวต BUY, SELL หรือ HOLD และเข้าออเดอร์เมื่อเห็นตรงกันอย่างน้อย 75% แสดงแถบคะแนนโหวต เหตุผลของ AI แต่ละตัว บัญชี และประวัติการตัดสินใจ ข้อมูลทั้งหมดเป็นตัวอย่างจำลอง ธีมสว่างและมืด ใช้เป็นแบบฉบับของ trading bot dashboard หรือ EA monitor">
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@500;600&family=Sarabun:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#E8EDF1;--panel:#fff;--ink:#14202B;--mute:#5E6C78;--line:#D3DBE2;--buy:#0E8F6B;--sell:#C2412D;--hold:#8A97A3;--gate:#D99A00}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0F1720;--panel:#18222D;--ink:#E6EDF3;--mute:#93A1AD;--line:#2B3947;--buy:#2BB68F;--sell:#E0614D;--hold:#7C8996}}
+:root[data-theme="dark"]{--bg:#0F1720;--panel:#18222D;--ink:#E6EDF3;--mute:#93A1AD;--line:#2B3947;--buy:#2BB68F;--sell:#E0614D;--hold:#7C8996}
+*{box-sizing:border-box}
+.demo{background:var(--panel);border:1.5px dashed var(--gate);border-radius:8px;padding:8px 12px;margin:0 0 14px;color:var(--mute)}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Sarabun,system-ui,sans-serif}
+main{max-width:980px;margin:0 auto;padding:20px 16px 48px}
+h1,h2,.big{font-family:Prompt,Sarabun,sans-serif;font-weight:600;margin:0}
+h1{font-size:20px} h2{font-size:16px;margin-bottom:10px}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:16px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.badge{padding:2px 10px;border-radius:99px;font-weight:500;font-size:13px;border:1.5px solid}
+.live{color:var(--sell);border-color:var(--sell)} .dry{color:var(--gate);border-color:var(--gate)}
+button{font:inherit;padding:6px 14px;border-radius:6px;border:1px solid var(--ink);background:var(--ink);color:var(--panel);cursor:pointer}
+button:focus-visible{outline:3px solid var(--gate);outline-offset:2px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:14px}
+.big{font-size:40px;line-height:1.1}
+.cells{display:flex;gap:4px;margin:14px 0 6px;position:relative}
+.cell{flex:1;height:34px;border-radius:3px}
+.gate{width:3px;background:var(--gate);margin:-6px 2px;border-radius:2px}
+.mute{color:var(--mute)} .err{color:var(--sell);font-weight:500}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.grid b{display:block;font-family:Prompt;font-size:20px}
+table{width:100%;border-collapse:collapse} td,th{text-align:left;padding:6px 8px;border-top:1px solid var(--line);vertical-align:top}
+th{color:var(--mute);font-weight:500;border-top:0}
+.chip{display:inline-block;min-width:48px;text-align:center;border-radius:4px;color:#fff;font-weight:500;font-size:13px;padding:0 6px}
+.wrap{overflow-x:auto}
+.ghost{background:none;color:var(--ink)}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>AI Gold Bot <span class="mute" id="sym"></span></h1>
+  <div class="row"><span class="badge" id="mode"></span><span id="status" class="mute"></span></div>
+</header>
+<p class="demo">หน้านี้เป็น <b>ตัวอย่างข้อมูลจำลอง</b> ไม่ได้เชื่อมกับบอทหรือบัญชีจริง ตัวเลขทั้งหมดสมมติขึ้นเพื่อให้เห็นหน้าตา</p>
+<p class="err" id="err"></p>
+<section>
+  <h2>ผลโหวตล่าสุด</h2>
+  <div class="big" id="verdict">รอรอบแรก…</div>
+  <div class="cells" id="cells" aria-label="คะแนนโหวตของ AI แต่ละตัว"></div>
+  <div class="mute" id="vsub"></div>
+</section>
+<section>
+  <h2>บัญชี</h2>
+  <div class="grid"><div>Balance<b id="bal">-</b></div><div>Equity<b id="eq">-</b></div><div>กำไร/ขาดทุนลอยตัว<b id="pl">-</b></div><div>ออเดอร์เปิดอยู่<b id="np">0</b></div></div>
+  <div class="wrap"><table id="pos"></table></div>
+</section>
+<section><h2>AI แต่ละตัวคิดอย่างไร</h2><div class="wrap"><table id="ag"></table></div></section>
+<section><h2>ประวัติการตัดสินใจ</h2><div class="wrap"><table id="hist"></table></div></section>
+</main>
+<script>
+const $=i=>document.getElementById(i), col=v=>`var(--${v.toLowerCase()})`;
+const el=(t,txt,st)=>{const e=document.createElement(t);if(txt!=null)e.textContent=txt;if(st)e.style.cssText=st;return e};
+const fill=(tb,head,rows)=>{tb.replaceChildren();const h=el('tr');head.forEach(x=>h.append(el('th',x)));tb.append(h);
+  rows.forEach(r=>{const tr=el('tr');r.forEach(c=>tr.append(c instanceof Node?c:el('td',c)));tb.append(tr)})};
+const chip=v=>{const td=el('td'),c=el('span',v);c.className='chip';c.style.background=col(v);td.append(c);return td};
+const money=x=>x==null?'-':(+x).toFixed(2);
+function render(s){
+  $('sym').textContent=s.symbol;
+  const m=$('mode');m.textContent=s.mode==='LIVE'?'เทรดจริง':'จำลอง (DRY RUN)';m.className='badge '+(s.mode==='LIVE'?'live':'dry');
+  $('status').textContent=s.status;$('err').textContent=s.error||'';
+  const a=s.account||{};$('bal').textContent=money(a.balance);$('eq').textContent=money(a.equity);$('pl').textContent=money(a.profit);$('np').textContent=s.positions.length;
+  fill($('pos'),['Ticket','ฝั่ง','Lot','ราคาเปิด','SL','TP','กำไร'],s.positions.map(p=>[p.ticket,chip(p.side),p.volume,p.open,p.sl,p.tp,money(p.profit)]));
+  const L=s.last;if(!L){return}
+  const v=$('verdict');v.textContent=L.decision==='HOLD'?`ไม่เข้า (${Math.round(L.pct*100)}%)`:`${L.decision} ${Math.round(L.pct*100)}%`;v.style.color=col(L.decision);
+  const rank={[L.lead]:0,HOLD:1};const vs=[...L.votes].sort((x,y)=>(rank[x.vote]??2)-(rank[y.vote]??2));
+  const cells=$('cells');cells.replaceChildren();const gate=Math.ceil(s.threshold*vs.length);
+  vs.forEach((x,i)=>{if(i===gate)cells.append(el('div',null,'').constructor&&Object.assign(el('div'),{className:'gate'}));
+    const c=el('div');c.className='cell';c.style.background=col(x.vote);c.title=`${x.name}: ${x.vote}`;cells.append(c)});
+  $('vsub').textContent=`BUY ${L.counts.BUY} · SELL ${L.counts.SELL} · HOLD ${L.counts.HOLD} จาก ${vs.length} ตัว — เส้นเหลืองคือเกณฑ์ ${Math.round(s.threshold*100)}% (ต้องมี ${gate} ตัวขึ้นไป) | ${L.action}: ${L.note} | ${L.time}`;
+  fill($('ag'),['AI','โหวต','มั่นใจ','เหตุผล'],L.votes.map(x=>[x.name,chip(x.vote),Math.round(x.conf*100)+'%',x.reason]));
+  fill($('hist'),['เวลา','ราคา','ผล','เห็นตรงกัน','การกระทำ'],[...s.history].reverse().slice(0,30).map(h=>[h.time,h.price.toFixed(2),chip(h.decision),Math.round(h.pct*100)+'%',h.action+' — '+h.note]));
+}
+const V=[
+["Trend W1","BUY",.8,"ราคาเหนือ EMA50 และเส้นชี้ขึ้น"],["Trend D1","BUY",.8,"ราคาเหนือ EMA50 และเส้นชี้ขึ้น"],
+["Trend H4","BUY",.8,"ราคาเหนือ EMA50 และเส้นชี้ขึ้น"],["Trend H1","BUY",.8,"ราคาเหนือ EMA50 และเส้นชี้ขึ้น"],
+["Trend M15","BUY",.8,"ราคาเหนือ EMA50 และเส้นชี้ขึ้น"],["EMA 20/50 M15","BUY",.6,"EMA20 เหนือ EMA50"],
+["RSI H1","HOLD",.5,"RSI 72 สุดโต่ง เสี่ยงกลับตัว"],["MACD H1","BUY",.7,"histogram บวกและเพิ่มขึ้น"],
+["Donchian M15","HOLD",.4,"ราคาแกว่งในกรอบ"],["แนวรับ/แนวต้าน H1","BUY",.7,"ใกล้แนวรับ 2648.90"],
+["ADX H1","BUY",.7,"ADX 27 เทรนด์แข็งแรง"],["AI อ่านภาพกราฟ","BUY",.82,"ย่อลงมาทดสอบ EMA20 แล้วเด้ง โครงสร้างยังเป็นขาขึ้น"],
+["AI Price Action","BUY",.78,"แท่งกลืนกินขาขึ้นที่แนวรับ H1"],["AI หลายไทม์เฟรม","BUY",.85,"ทุกไทม์เฟรมใหญ่ชี้ขึ้นสอดคล้องกัน"],
+["AI ผู้คุมความเสี่ยง","BUY",.7,"ATR เหมาะกับ SL 2 / TP 10 ในรอบนี้"],["AI ฝ่ายค้าน","SELL",.55,"ราคาใกล้โซนต้านของ H4 อาจชะลอ"]
+].map(([name,vote,conf,reason])=>({name,vote,conf,reason}));
+const H=[["14:15:00","2650.40","BUY",81,"จำลอง BUY — DRY_RUN: ไม่ได้ส่งออเดอร์จริง"],["14:00:00","2649.85","HOLD",69,"ไม่เข้าออเดอร์ — เห็นตรงกัน 69% ต่ำกว่าเกณฑ์ 75%"],
+["13:45:00","2647.10","HOLD",63,"ไม่เข้าออเดอร์ — เห็นตรงกัน 63% ต่ำกว่าเกณฑ์ 75%"],["13:30:00","2646.30","HOLD",50,"ไม่เข้าออเดอร์ — เห็นตรงกัน 50% ต่ำกว่าเกณฑ์ 75%"],
+["13:15:00","2652.20","SELL",75,"จำลอง SELL — DRY_RUN: ไม่ได้ส่งออเดอร์จริง"],["13:00:00","2653.75","HOLD",56,"ไม่เข้าออเดอร์ — เห็นตรงกัน 56% ต่ำกว่าเกณฑ์ 75%"]
+].map(([t,p,d,pc,a])=>({time:'2026-12-20 '+t,price:+p,decision:d,pct:pc/100,action:a.split(' — ')[0],note:a.split(' — ')[1]}));
+render({symbol:'XAUUSD',mode:'DRY_RUN',status:'กำลังทำงาน (ข้อมูลตัวอย่าง)',error:null,threshold:.75,paused:false,
+ account:{balance:50,equity:50.84,profit:.84},
+ positions:[{ticket:1001,side:'BUY',volume:.01,open:2650.4,sl:2648.4,tp:2660.4,profit:.84}],
+ last:{decision:'BUY',lead:'BUY',pct:13/16,counts:{BUY:13,SELL:1,HOLD:2},action:'จำลอง BUY',note:'DRY_RUN: ไม่ได้ส่งออเดอร์จริง',time:'2026-12-20 14:15:00',price:2650.4,votes:V},
+ history:H.slice().reverse()});
+</script>
+</body>
+</html>
