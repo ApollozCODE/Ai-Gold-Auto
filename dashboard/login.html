@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>เข้าสู่ระบบ · AI Gold Bot</title>
+<link href="https://fonts.googleapis.com/css2?family=Prompt:wght@500;600&family=Sarabun:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#E8EDF1;--ink:#14202B;--mute:#5E6C78;--line:#D3DBE2;--sell:#C2412D;--gate:#D99A00}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--ink);font:15px/1.5 Sarabun,system-ui,sans-serif}
+form{width:min(360px,92vw);background:#fff;border:1px solid var(--line);border-radius:8px;padding:24px}
+h1{font:600 22px Prompt,Sarabun,sans-serif;margin:0 0 4px}
+p{margin:0 0 16px;color:var(--mute)}
+label{display:block;font-weight:500;margin-bottom:4px}
+input{width:100%;font:inherit;padding:9px 10px;border:1px solid var(--line);border-radius:6px;margin-bottom:14px}
+input:focus-visible,button:focus-visible{outline:3px solid var(--gate);outline-offset:2px}
+button{width:100%;font:inherit;padding:9px;border-radius:6px;border:0;background:var(--ink);color:#fff;cursor:pointer}
+#msg{color:var(--sell);font-weight:500;margin:12px 0 0;min-height:1.5em}
+</style>
+</head>
+<body>
+<form id="f">
+  <h1>AI Gold Bot</h1>
+  <p>กรอกรหัสผ่านเพื่อเข้าดูแดชบอร์ด</p>
+  <label for="pw">รหัสผ่าน</label>
+  <input id="pw" type="password" autocomplete="current-password" autofocus required>
+  <button type="submit">เข้าสู่ระบบ</button>
+  <p id="msg" role="alert"></p>
+</form>
+<script>
+document.getElementById('f').onsubmit=async e=>{
+  e.preventDefault();
+  const m=document.getElementById('msg');m.textContent='';
+  try{
+    const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:document.getElementById('pw').value})});
+    if(r.ok){location='/';return}
+    m.textContent=(await r.json()).error||'เข้าสู่ระบบไม่สำเร็จ';
+  }catch(_){m.textContent='เชื่อมต่อเซิร์ฟเวอร์ไม่ได้'}
+};
+</script>
+</body>
+</html>

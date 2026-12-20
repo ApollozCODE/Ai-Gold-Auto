@@ -30,13 +30,14 @@ table{width:100%;border-collapse:collapse} td,th{text-align:left;padding:6px 8px
 th{color:var(--mute);font-weight:500;border-top:0}
 .chip{display:inline-block;min-width:48px;text-align:center;border-radius:4px;color:#fff;font-weight:500;font-size:13px;padding:0 6px}
 .wrap{overflow-x:auto}
+.ghost{background:none;color:var(--ink)}
 </style>
 </head>
 <body>
 <main>
 <header>
   <h1>AI Gold Bot <span class="mute" id="sym"></span></h1>
-  <div class="row"><span class="badge" id="mode"></span><span id="status" class="mute"></span><button id="pb">หยุดชั่วคราว</button></div>
+  <div class="row"><span class="badge" id="mode"></span><span id="status" class="mute"></span><button id="pb">หยุดชั่วคราว</button><button id="lo" class="ghost">ออกจากระบบ</button></div>
 </header>
 <p class="err" id="err"></p>
 <section>
@@ -78,8 +79,9 @@ function render(s){
   fill($('hist'),['เวลา','ราคา','ผล','เห็นตรงกัน','การกระทำ'],[...s.history].reverse().slice(0,30).map(h=>[h.time,h.price.toFixed(2),chip(h.decision),Math.round(h.pct*100)+'%',h.action+' — '+h.note]));
 }
 let paused=false;
+$('lo').onclick=async()=>{await fetch('/api/logout',{method:'POST'});location='/login'};
 $('pb').onclick=async()=>{await fetch(paused?'/api/resume':'/api/pause',{method:'POST'});load()};
-async function load(){try{const s=await (await fetch('/api/state')).json();paused=s.paused;render(s)}catch(e){$('err').textContent='เชื่อมต่อ dashboard ไม่ได้'}}
+async function load(){try{const r=await fetch('/api/state');if(r.status===401){location='/login';return}const s=await r.json();paused=s.paused;render(s)}catch(e){$('err').textContent='เชื่อมต่อ dashboard ไม่ได้'}}
 load();setInterval(load,5000);
 </script>
 </body>
